@@ -2,42 +2,13 @@
 
 ## Compile and run
 
-Use the course JDK 25. Extract the ZIP and open a terminal in the folder containing
-Server.java and index.html. Gson 2.11.0 is included. To run just the app, skip to the app commands below.
-For the full build with tests, download JUnit Platform Console Standalone 1.11.4
-once into this folder. The submission ZIP already includes junit.jar.
-
-On macOS or Linux
+Use the course JDK 25. Open a terminal in the folder containing Server.java
+and index.html. The app uses only the JDK and a web browser. On Windows,
+macOS and Linux, run
 
 ```sh
-curl -fL https://repo.maven.apache.org/maven2/org/junit/platform/junit-platform-console-standalone/1.11.4/junit-platform-console-standalone-1.11.4.jar -o junit.jar
-```
-
-On Windows PowerShell
-
-```powershell
-curl.exe -fL https://repo.maven.apache.org/maven2/org/junit/platform/junit-platform-console-standalone/1.11.4/junit-platform-console-standalone-1.11.4.jar -o junit.jar
-```
-
-### App only
-
-Compile with `javac -cp gson.jar Entry.java WorkoutLog.java Server.java` and run
-`java -cp .:gson.jar Server` (Windows uses `java -cp ".;gson.jar" Server`).
-
-### Full build
-
-On macOS or Linux run
-
-```sh
-javac -cp gson.jar:junit.jar Entry.java WorkoutLog.java Server.java WorkoutLogTest.java ServerTest.java
-java -cp .:gson.jar Server
-```
-
-On Windows PowerShell run
-
-```powershell
-javac -cp "gson.jar;junit.jar" Entry.java WorkoutLog.java Server.java WorkoutLogTest.java ServerTest.java
-java -cp ".;gson.jar" Server
+javac Entry.java WorkoutLog.java Server.java
+java Server
 ```
 
 Open http://127.0.0.1:8080/ in a browser. The log stays in memory across page
@@ -66,16 +37,19 @@ same index with the same ID. The log returns a copy of its list.
 
 ## Tests
 
-After compiling, run this command on macOS or Linux
+JUnit is only needed for tests. The submission ZIP includes junit.jar.
+If you downloaded the code from GitHub, get JUnit Platform Console Standalone
+1.11.4 first. On Windows use curl.exe instead of curl.
 
 ```sh
-java -Dworkoutlog.slowchecks=true -jar junit.jar execute -cp .:gson.jar --scan-class-path
+curl -fL https://repo.maven.apache.org/maven2/org/junit/platform/junit-platform-console-standalone/1.11.4/junit-platform-console-standalone-1.11.4.jar -o junit.jar
 ```
 
-On Windows PowerShell run
+Compile and run the tests on Windows, macOS or Linux
 
-```powershell
-java "-Dworkoutlog.slowchecks=true" -jar junit.jar execute -cp ".;gson.jar" --scan-class-path
+```sh
+javac -cp junit.jar Entry.java WorkoutLog.java Server.java WorkoutLogTest.java ServerTest.java
+java "-Dworkoutlog.slowchecks=true" -jar junit.jar execute -cp . --scan-class-path
 ```
 
 WorkoutLogTest exercises validation, snapshots, ID uniqueness, and editing and

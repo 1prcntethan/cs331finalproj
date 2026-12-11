@@ -1,4 +1,3 @@
-import com.google.gson.Gson;
 import com.sun.net.httpserver.HttpExchange;
 import com.sun.net.httpserver.HttpServer;
 import java.io.IOException;
@@ -8,7 +7,6 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.LocalDate;
 import java.time.format.DateTimeParseException;
-import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -16,7 +14,6 @@ import static java.nio.charset.StandardCharsets.UTF_8;
 
 /** Serves one in-memory workout log to local browsers. */
 public final class Server {
-  private static final Gson JSON = new Gson();
 
   private Server() {}
 
@@ -54,17 +51,11 @@ public final class Server {
       if (path.equals("/") && method.equals("GET")) {
         send(request, 200, "text/html", page);
       } else if (path.equals("/entries") && method.equals("GET")) {
-        List<Map<String, Object>> rows = new ArrayList<>();
-        for (Entry e : log.getEntries()) {
-          rows.add(Map.of("id", e.getId(), "date", e.getDate().toString(),
-              "exercise", e.getExercise(), "sets", e.getSets(),
-              "reps", e.getReps(), "seconds", e.getSeconds()));
-        }
-        send(request, 200, "application/json", JSON.toJson(rows));
+        send(request, 200, "application/json", entriesJson(log));
       } else if (List.of("/add", "/edit", "/delete").contains(path) && method.equals("POST")) {
         try {
           Map<String, String> fields = parse(request.getRequestURI().getRawQuery());
-          send(request, 200, "application/json", JSON.toJson(change(log, path, fields)));
+          send(request, 200, "application/json", change(log, path, fields));
         } catch (IllegalArgumentException | DateTimeParseException ex) {
           send(request, 400, "text/plain", "Check the date, exercise and whole numbers. "
               + "Enter sets and reps together, a hold, or both.");
@@ -73,6 +64,41 @@ public final class Server {
         send(request, 404, "text/plain", "Unknown request");
       }
     }
+  }
+
+  // Only the exercise name contains arbitrary text. Escape special JSON characters.
+  private static String escape(String name) {
+    StringBuilder result = new StringBuilder();
+    for (int i = 0; i < name.length(); i++) {
+      char c = name.charAt(i);
+      if (c == '"' || c == '\\') {
+        result.append('\\');
+        result.append(c);
+      } else if (c < 32) {
+        // JSON writes control characters such as tabs as four hexadecimal digits.
+        result.append(String.format("\\u%04x", (int) c));
+      } else {
+        result.append(c);
+      }
+    }
+    return result.toString();
+  }
+
+  // Build a JSON array, with a comma between each pair of workouts.
+  private static String entriesJson(WorkoutLog log) {
+    StringBuilder result = new StringBuilder("[");
+    for (Entry entry : log.getEntries()) {
+      if (result.length() > 1) {
+        result.append(",");
+      }
+      result.append("{\"id\":" + entry.getId());
+      result.append(",\"date\":\"" + entry.getDate() + "\"");
+      result.append(",\"exercise\":\"" + escape(entry.getExercise()) + "\"");
+      result.append(",\"sets\":" + entry.getSets());
+      result.append(",\"reps\":" + entry.getReps());
+      result.append(",\"seconds\":" + entry.getSeconds() + "}");
+    }
+    return result.append("]").toString();
   }
 
   // Decode form parameters after splitting so encoded '&' and '=' stay in names.
@@ -91,9 +117,10 @@ public final class Server {
   }
 
   // Apply a POST to one of the three known paths. Invalid fields leave the log intact.
-  private static Map<String, Object> change(WorkoutLog log, String path, Map<String, String> fields) {
+  private static String change(WorkoutLog log, String path, Map<String, String> fields) {
     if (path.equals("/delete")) {
-      return Map.of("removed", log.remove(Integer.parseInt(fields.get("id"))));
+      int id = Integer.parseInt(fields.get("id"));
+      return "{\"removed\":" + log.remove(id) + "}";
     }
     String rawDate = fields.getOrDefault("date", "");
     if (!rawDate.matches("[0-9]{4}-[0-9]{2}-[0-9]{2}")) {
@@ -105,10 +132,12 @@ public final class Server {
     int reps = Integer.parseInt(fields.get("reps"));
     int seconds = Integer.parseInt(fields.get("seconds"));
     if (path.equals("/add")) {
-      return Map.of("id", log.add(date, exercise, sets, reps, seconds));
+      int id = log.add(date, exercise, sets, reps, seconds);
+      return "{\"id\":" + id + "}";
     }
     int id = Integer.parseInt(fields.get("id"));
-    return Map.of("edited", log.edit(id, date, exercise, sets, reps, seconds));
+    boolean edited = log.edit(id, date, exercise, sets, reps, seconds);
+    return "{\"edited\":" + edited + "}";
   }
 
   // Write a UTF-8 response. The caller closes the exchange.

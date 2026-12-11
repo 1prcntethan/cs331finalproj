@@ -29,6 +29,7 @@
     const message = document.querySelector("#message");
     const save = document.querySelector("#save");
     const cancel = document.querySelector("#cancel");
+    // null means adding a new workout. Otherwise this is the ID being edited.
     let editing = null;
 
     function resetForm() {
@@ -41,9 +42,11 @@
 
     function edit(entry) {
       editing = entry.id;
-      for (const name of ["date", "exercise", "sets", "reps", "seconds"]) {
-        form.elements[name].value = entry[name];
-      }
+      form.elements.date.value = entry.date;
+      form.elements.exercise.value = entry.exercise;
+      form.elements.sets.value = entry.sets;
+      form.elements.reps.value = entry.reps;
+      form.elements.seconds.value = entry.seconds;
       save.textContent = "Save";
       cancel.hidden = false;
       message.textContent = "";
@@ -68,8 +71,14 @@
         row.insertCell().textContent = entry.exercise;
         row.insertCell().textContent = entry.sets + " × " + entry.reps;
         row.insertCell().textContent = entry.seconds;
-        addButton(row, "Edit", () => edit(entry));
-        addButton(row, "Delete", () => change("/delete", new URLSearchParams({id: entry.id})));
+        addButton(row, "Edit", function() {
+          edit(entry);
+        });
+        addButton(row, "Delete", function() {
+          const params = new URLSearchParams();
+          params.set("id", entry.id);
+          change("/delete", params);
+        });
       }
     }
 
@@ -79,9 +88,14 @@
         const response = await fetch(path + "?" + params, {method: "POST"});
         if (!response.ok) throw new Error(await response.text());
         const result = await response.json();
-        if (path !== "/delete" || editing === Number(params.get("id"))) resetForm();
-        message.textContent = result.edited === false || result.removed === false
-            ? "That workout no longer exists." : "";
+        // Keep any unfinished work when deleting a different row.
+        if (path !== "/delete" || editing === Number(params.get("id"))) {
+          resetForm();
+        }
+        message.textContent = "";
+        if (result.edited === false || result.removed === false) {
+          message.textContent = "That workout no longer exists.";
+        }
         await refresh();
       } catch (error) {
         message.textContent = error.message;
@@ -91,16 +105,22 @@
     }
 
     cancel.onclick = resetForm;
-    form.onsubmit = event => {
+    form.onsubmit = function(event) {
       event.preventDefault();
       const params = new URLSearchParams(new FormData(form));
       for (const name of ["sets", "reps", "seconds"]) {
         if (!params.get(name)) params.set(name, "0");
       }
-      if (editing !== null) params.set("id", editing);
-      change(editing === null ? "/add" : "/edit", params);
+      if (editing === null) {
+        change("/add", params);
+      } else {
+        params.set("id", editing);
+        change("/edit", params);
+      }
     };
-    refresh().catch(error => message.textContent = error.message);
+    refresh().catch(function(error) {
+      message.textContent = error.message;
+    });
   </script>
 </body>
 </html>

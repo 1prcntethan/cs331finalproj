@@ -1,7 +1,5 @@
 import static org.junit.jupiter.api.Assertions.*;
 
-import com.google.gson.JsonObject;
-import com.google.gson.JsonParser;
 import com.sun.net.httpserver.HttpServer;
 import java.net.URI;
 import java.net.http.HttpClient;
@@ -46,23 +44,29 @@ class ServerTest {
   @Test void roundTrip() throws Exception {
     assertTrue(request("GET", "/", 200).contains("<form"));
     assertEquals("{\"id\":0}", request("POST", "/add?" + DATA, 200));
-    JsonObject row = JsonParser.parseString(request("GET", "/entries", 200))
-        .getAsJsonArray().get(0).getAsJsonObject();
-    assertEquals("A&B=C", row.get("exercise").getAsString());
-    assertEquals("2026-12-11", row.get("date").getAsString());
-    assertEquals(2, row.get("sets").getAsInt());
-    assertEquals(3, row.get("reps").getAsInt());
-    assertEquals(0, row.get("seconds").getAsInt());
-    assertEquals(0, row.get("id").getAsInt());
+    String original = "{\"id\":0,\"date\":\"2026-12-11\",\"exercise\":\"A&B=C\","
+        + "\"sets\":2,\"reps\":3,\"seconds\":0}";
+    assertEquals("[" + original + "]", request("GET", "/entries", 200));
     request("POST", "/add?" + DATA, 200);
     String edit = "/edit?id=0&date=2026-12-10&exercise=L-sit&sets=0&reps=0&seconds=10";
     assertEquals("{\"edited\":true}", request("POST", edit, 200));
-    var list = JsonParser.parseString(request("GET", "/entries", 200)).getAsJsonArray();
-    assertEquals(2, list.size());
-    assertEquals("L-sit", list.get(0).getAsJsonObject().get("exercise").getAsString());
+    String changed = "{\"id\":0,\"date\":\"2026-12-10\",\"exercise\":\"L-sit\","
+        + "\"sets\":0,\"reps\":0,\"seconds\":10}";
+    String second = original.replace("\"id\":0", "\"id\":1");
+    assertEquals("[" + changed + "," + second + "]", request("GET", "/entries", 200));
     assertEquals("{\"removed\":true}", request("POST", "/delete?id=0", 200));
     assertEquals("{\"removed\":false}", request("POST", "/delete?id=0", 200));
     assertEquals("{\"edited\":false}", request("POST", edit, 200));
+  }
+
+  @Test void oneLetterName() throws Exception {
+    request("POST", "/add?" + DATA.replace("A%26B%3DC", "X"), 200);
+    assertTrue(request("GET", "/entries", 200).contains("\"exercise\":\"X\""));
+  }
+
+  @Test void specialCharacters() throws Exception {
+    request("POST", "/add?" + DATA.replace("A%26B%3DC", "A%22%5C%09B"), 200);
+    assertTrue(request("GET", "/entries", 200).contains("A\\\"\\\\\\u0009B"));
   }
 
   // Parameter parsing with no query, one field, and many fields.
