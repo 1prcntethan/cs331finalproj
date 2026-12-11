@@ -9,7 +9,7 @@ import java.util.Objects;
  * zero or both positive, and at least one of sets or seconds is positive, so every workout has
  * sets and reps, a hold, or both.
  */
-public class Entry {
+public final class Entry {
   // AF(this) = the logged workout with ID = id, date = date, exercise = exercise,
   //            sets = sets, reps per set = reps, hold seconds = seconds
   // RI: id >= 0 && date != null && exercise != null && !exercise.isBlank()
@@ -32,10 +32,13 @@ public class Entry {
    * @param sets the number of sets
    * @param reps the number of reps per set
    * @param seconds the hold duration in seconds
-   * @throws IllegalArgumentException if exercise is blank, if sets, reps, or seconds is negative,
+   * @throws IllegalArgumentException if id is negative, exercise is blank, or sets, reps, or seconds is negative,
    *     if exactly one of sets and reps is zero, or if both sets and seconds are zero
    */
   public Entry(int id, LocalDate date, String exercise, int sets, int reps, int seconds) {
+    if (id < 0) {
+      throw new IllegalArgumentException("id must be nonnegative");
+    }
     Objects.requireNonNull(date);
     Objects.requireNonNull(exercise);
     if (exercise.isBlank()) {
