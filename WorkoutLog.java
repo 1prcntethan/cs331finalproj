@@ -1,8 +1,6 @@
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Locale;
-import java.util.Objects;
 
 /**
  * A mutable log of workout entries.
@@ -10,7 +8,7 @@ import java.util.Objects;
  * <p>Abstract state: a list of workout entries in the order they were added. Each entry has a
  * unique ID that is never reused, even after the entry is removed.
  */
-public class WorkoutLog {
+public final class WorkoutLog {
   // AF(this) = the list of entries in this.entries, where entries.get(0) was added first
   //            and the last element was added most recently
   // RI: entries != null
@@ -81,23 +79,36 @@ public class WorkoutLog {
   }
 
   /**
-   * Finds the entries whose exercise name contains the query, ignoring case.
+   * Changes a workout without changing its ID or position.
    *
-   * @param query the text to look for, must not be null. A blank query matches every entry.
-   * @return a new list of the matching entries in the order they were added, never null.
-   *     Changing the returned list does not affect this log.
+   * @param id the ID to look up
+   * @param date the new date, must not be null
+   * @param exercise the new exercise name, must not be null
+   * @param sets the new set count
+   * @param reps the new reps per set
+   * @param seconds the new hold duration
+   * @modifies this
+   * @effects replaces the matching entry if present and valid, otherwise leaves this unchanged
+   * @return true if replaced, false if no entry has this ID
+   * @throws IllegalArgumentException if the ID exists and the values are invalid as in add
    */
-  public List<Entry> search(String query) {
+  public boolean edit(int id, LocalDate date, String exercise, int sets, int reps, int seconds) {
     checkRep();
-    Objects.requireNonNull(query);
-    String needle = query.toLowerCase(Locale.ROOT);
-    List<Entry> results = new ArrayList<Entry>();
-    for (Entry e : entries) {
-      if (query.isBlank() || e.getExercise().toLowerCase(Locale.ROOT).contains(needle)) {
-        results.add(e);
+    for (int i = 0; i < entries.size(); i++) {
+      if (entries.get(i).getId() == id) {
+        entries.set(i, new Entry(id, date, exercise, sets, reps, seconds));
+        checkRep();
+        return true;
       }
     }
-    return results;
+    checkRep();
+    return false;
+  }
+
+  /** @return a fresh list of all entries in insertion order, independent of later changes */
+  public List<Entry> getEntries() {
+    checkRep();
+    return new ArrayList<>(entries);
   }
 
   /** Throws IllegalStateException if the representation invariant is violated. */

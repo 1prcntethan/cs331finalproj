@@ -1,0 +1,126 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Calisthenics Log</title>
+</head>
+<body>
+  <h1>Calisthenics Log</h1>
+  <form id="workout">
+    <label>Date <input type="date" name="date" required></label>
+    <label>Exercise <input name="exercise" required></label>
+    <label>Sets <input type="number" name="sets" min="0" value="0"></label>
+    × <label>Reps <input type="number" name="reps" min="0" value="0"></label>
+    <label>Seconds <input type="number" name="seconds" min="0" value="0"></label>
+    <button id="save">Add</button>
+    <button type="button" id="cancel" hidden>Cancel</button>
+  </form>
+  <p id="message" role="status"></p>
+  <table border="1">
+    <thead><tr>
+      <th>Date</th><th>Exercise</th><th>Sets × Reps</th><th>Seconds</th>
+      <th>Edit</th><th>Delete</th>
+    </tr></thead>
+    <tbody id="entries"></tbody>
+  </table>
+  <script>
+    const form = document.querySelector("#workout");
+    const rows = document.querySelector("#entries");
+    const message = document.querySelector("#message");
+    const save = document.querySelector("#save");
+    const cancel = document.querySelector("#cancel");
+    // null means adding a new workout. Otherwise this is the ID being edited.
+    let editing = null;
+
+    function resetForm() {
+      editing = null;
+      form.reset();
+      save.textContent = "Add";
+      cancel.hidden = true;
+      message.textContent = "";
+    }
+
+    function edit(entry) {
+      editing = entry.id;
+      form.elements.date.value = entry.date;
+      form.elements.exercise.value = entry.exercise;
+      form.elements.sets.value = entry.sets;
+      form.elements.reps.value = entry.reps;
+      form.elements.seconds.value = entry.seconds;
+      save.textContent = "Save";
+      cancel.hidden = false;
+      message.textContent = "";
+      form.elements.exercise.focus();
+    }
+
+    function addButton(row, label, action) {
+      const button = document.createElement("button");
+      button.textContent = label;
+      button.onclick = action;
+      row.insertCell().append(button);
+    }
+
+    async function refresh() {
+      const response = await fetch("/entries");
+      if (!response.ok) throw new Error("Could not load workouts.");
+      const entries = await response.json();
+      rows.replaceChildren();
+      for (const entry of entries) {
+        const row = rows.insertRow();
+        row.insertCell().textContent = entry.date;
+        row.insertCell().textContent = entry.exercise;
+        row.insertCell().textContent = entry.sets + " × " + entry.reps;
+        row.insertCell().textContent = entry.seconds;
+        addButton(row, "Edit", function() {
+          edit(entry);
+        });
+        addButton(row, "Delete", function() {
+          const params = new URLSearchParams();
+          params.set("id", entry.id);
+          change("/delete", params);
+        });
+      }
+    }
+
+    async function change(path, params) {
+      document.body.inert = true;
+      try {
+        const response = await fetch(path + "?" + params, {method: "POST"});
+        if (!response.ok) throw new Error(await response.text());
+        const result = await response.json();
+        // Keep any unfinished work when deleting a different row.
+        if (path !== "/delete" || editing === Number(params.get("id"))) {
+          resetForm();
+        }
+        message.textContent = "";
+        if (result.edited === false || result.removed === false) {
+          message.textContent = "That workout no longer exists.";
+        }
+        await refresh();
+      } catch (error) {
+        message.textContent = error.message;
+      } finally {
+        document.body.inert = false;
+      }
+    }
+
+    cancel.onclick = resetForm;
+    form.onsubmit = function(event) {
+      event.preventDefault();
+      const params = new URLSearchParams(new FormData(form));
+      for (const name of ["sets", "reps", "seconds"]) {
+        if (!params.get(name)) params.set(name, "0");
+      }
+      if (editing === null) {
+        change("/add", params);
+      } else {
+        params.set("id", editing);
+        change("/edit", params);
+      }
+    };
+    refresh().catch(function(error) {
+      message.textContent = error.message;
+    });
+  </script>
+</body>
+</html>
